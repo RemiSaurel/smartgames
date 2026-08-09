@@ -3,6 +3,7 @@ import type { BoltColor, Challenge } from '~/utils/types'
 import { AnimatePresence, motion } from 'motion-v'
 import { computed, onMounted, reactive, ref } from 'vue'
 import CubeScene from '~/components/game/CubeScene.client.vue'
+import WinModal from '~/components/game/WinModal.vue'
 import { BOLT_LABEL_FR } from '~/utils/boltColors'
 import { cycleHoleColor } from '~/utils/colorCycle'
 import { BOLT_COUNTS } from '~/utils/geometry'
@@ -141,7 +142,7 @@ function retry() {
 </script>
 
 <template>
-  <main class="relative h-screen overflow-hidden bg-app-bg text-slate-800">
+  <main class="game-viewport relative overflow-hidden bg-app-bg text-slate-800">
     <div v-if="loading" class="flex h-full items-center justify-center text-slate-500">
       Chargement du défi…
     </div>
@@ -167,36 +168,35 @@ function retry() {
         @hole-click="onHoleClick"
       />
 
-      <div class="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4">
+      <div
+        class="safe-top pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-center gap-3 p-4 sm:justify-between"
+      >
         <NuxtLink
           to="/play"
           class="action-btn pointer-events-auto bg-white text-slate-600 ring-1 ring-black/5 hover:bg-slate-50"
         >
           ← Niveaux
         </NuxtLink>
-        <div class="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 shadow-sm ring-1 ring-black/5">
+        <div class="action-btn pointer-events-none bg-white text-slate-600 shadow-sm ring-1 ring-black/5">
           Défi #{{ challenge.id }}
         </div>
       </div>
 
-      <div class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-4">
+      <div class="safe-bottom pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-4">
         <AnimatePresence>
           <motion.div
-            v-if="finished"
-            key="finished"
+            v-if="gaveUp"
+            key="gaveup"
             :initial="{ opacity: 0, scale: 0.95, y: 8 }"
             :animate="{ opacity: 1, scale: 1, y: 0 }"
             :exit="{ opacity: 0, scale: 0.97 }"
             :transition="POP_TRANSITION"
-            class="pointer-events-auto flex flex-col items-center gap-3 rounded-2xl bg-white px-6 py-4 text-center shadow-lg ring-1 ring-black/5"
+            class="pointer-events-auto flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl bg-white px-6 py-4 text-center shadow-lg ring-1 ring-black/5"
           >
-            <p v-if="gaveUp" class="font-display text-lg text-brand-700">
+            <p class="font-display text-lg text-brand-700">
               Voici la solution
             </p>
-            <p v-else class="font-display text-lg text-emerald-600">
-              Bravo, défi résolu ! 🎉
-            </p>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap justify-center gap-2">
               <button class="action-btn bg-slate-100 text-slate-700 hover:bg-slate-200" @click="retry">
                 Réessayer
               </button>
@@ -213,9 +213,9 @@ function retry() {
             :animate="{ opacity: 1, scale: 1, y: 0 }"
             :exit="{ opacity: 0, scale: 0.97 }"
             :transition="POP_TRANSITION"
-            class="pointer-events-auto flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-lg ring-1 ring-black/5"
+            class="pointer-events-auto flex w-full max-w-xs flex-wrap items-center justify-center gap-3 rounded-2xl bg-white px-4 py-3 text-center shadow-lg ring-1 ring-black/5"
           >
-            <p class="text-sm text-slate-600">
+            <p class="w-full text-sm text-slate-600">
               Révéler la solution ?
             </p>
             <button class="action-btn bg-rose-500 text-white hover:bg-rose-600" @click="confirmGiveUp">
@@ -227,78 +227,92 @@ function retry() {
           </motion.div>
 
           <motion.div
-            v-else
+            v-else-if="!finished"
             key="hud"
             :initial="{ opacity: 0, y: 8 }"
             :animate="{ opacity: 1, y: 0 }"
             :exit="{ opacity: 0 }"
             :transition="POP_TRANSITION"
-            class="pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-lg ring-1 ring-black/5"
+            class="pointer-events-auto flex w-full max-w-sm flex-col gap-2 rounded-2xl bg-white px-4 py-3 shadow-lg ring-1 ring-black/5 sm:w-auto sm:max-w-none"
           >
-            <div class="flex items-center gap-2 text-sm font-semibold">
-              <span class="flex items-center gap-1" :title="BOLT_LABEL_FR.red">
-                <span class="h-2.5 w-2.5 rounded-full bg-bolt-red" />
-                {{ remainingCounts.red }}
-              </span>
-              <span class="flex items-center gap-1" :title="BOLT_LABEL_FR.yellow">
-                <span class="h-2.5 w-2.5 rounded-full bg-bolt-yellow" />
-                {{ remainingCounts.yellow }}
-              </span>
-              <span class="flex items-center gap-1" :title="BOLT_LABEL_FR.blue">
-                <span class="h-2.5 w-2.5 rounded-full bg-bolt-blue" />
-                {{ remainingCounts.blue }}
-              </span>
-              <span class="text-slate-400">
-                · {{ placedCount }}/{{ TOTAL_BOLTS }}
-              </span>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <div class="flex shrink-0 items-center gap-2 text-sm font-semibold">
+                <span class="flex items-center gap-1" :title="BOLT_LABEL_FR.red">
+                  <span class="h-2.5 w-2.5 rounded-full bg-bolt-red" />
+                  {{ remainingCounts.red }}
+                </span>
+                <span class="flex items-center gap-1" :title="BOLT_LABEL_FR.yellow">
+                  <span class="h-2.5 w-2.5 rounded-full bg-bolt-yellow" />
+                  {{ remainingCounts.yellow }}
+                </span>
+                <span class="flex items-center gap-1" :title="BOLT_LABEL_FR.blue">
+                  <span class="h-2.5 w-2.5 rounded-full bg-bolt-blue" />
+                  {{ remainingCounts.blue }}
+                </span>
+                <span class="text-slate-400">
+                  · {{ placedCount }}/{{ TOTAL_BOLTS }}
+                </span>
+              </div>
+
+              <button
+                class="action-btn shrink-0 bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                :disabled="!canUndo"
+                @click="undo"
+              >
+                ↩️ Retour
+              </button>
             </div>
 
-            <div class="h-6 w-px bg-slate-200" />
+            <div class="h-px w-full bg-slate-200" />
 
-            <button
-              class="action-btn bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
-              :disabled="!canUndo"
-              @click="undo"
-            >
-              ↩️ Retour
-            </button>
-            <button
-              class="action-btn"
-              :class="eraseMode ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
-              @click="toggleEraseMode"
-            >
-              🧽 Gomme
-            </button>
+            <div class="flex flex-nowrap items-center justify-center gap-1 overflow-x-auto sm:gap-3">
+              <button
+                class="action-btn compact shrink-0"
+                :class="eraseMode ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                @click="toggleEraseMode"
+              >
+                🧽 Gomme
+              </button>
 
-            <div class="h-6 w-px bg-slate-200" />
+              <div class="hidden h-6 w-px shrink-0 bg-slate-200 sm:block" />
 
-            <button
-              class="action-btn bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-40"
-              :disabled="!hintAvailable"
-              @click="nextHint"
-            >
-              💡 Indice
-            </button>
-            <button class="action-btn bg-slate-100 text-slate-700 hover:bg-slate-200" @click="requestGiveUp">
-              Abandonner
-            </button>
+              <button
+                class="action-btn compact shrink-0 bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-40"
+                :disabled="!hintAvailable"
+                @click="nextHint"
+              >
+                💡 Indice
+              </button>
+              <button class="action-btn compact shrink-0 bg-slate-100 text-slate-700 hover:bg-slate-200" @click="requestGiveUp">
+                Abandonner
+              </button>
+            </div>
           </motion.div>
         </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        <WinModal v-if="won" :challenge-id="challenge.id" @retry="retry" />
+      </AnimatePresence>
     </template>
   </main>
 </template>
 
 <style scoped>
-.action-btn {
-  border-radius: 9999px;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease-out;
+.game-viewport {
+  height: 100vh;
+  height: 100dvh;
 }
 
-.action-btn:active {
-  transform: scale(0.97);
+.safe-top {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
 }
 </style>

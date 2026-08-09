@@ -49,6 +49,35 @@ h3,
   font-family: var(--font-display);
 }
 
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 9999px;
+  padding: 0.625rem 1.125rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease-out;
+}
+
+.action-btn:active {
+  transform: scale(0.97);
+}
+
+.action-btn.compact {
+  padding: 0.5rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 640px) {
+  .action-btn.compact {
+    padding: 0.625rem 1.125rem;
+    font-size: 0.875rem;
+  }
+}
+
 /* Respect reduced-motion preferences app-wide; individual components may still
    check this via useReducedMotion() to skip JS-driven animations entirely. */
 @media (prefers-reduced-motion: reduce) {
