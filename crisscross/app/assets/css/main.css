@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/cabin';
+@import '@fontsource-variable/instrument-sans';
+
+@theme {
+  --font-display: 'Cabin Variable', 'Cabin', ui-rounded, system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+
+  /* Bolt colors — must stay distinguishable for color-blind players (paired with shape/length). */
+  --color-bolt-red: #e6402c;
+  --color-bolt-red-dark: #b32d1d;
+  --color-bolt-yellow: #f5b300;
+  --color-bolt-yellow-dark: #c98e00;
+  --color-bolt-blue: #1c7ed6;
+  --color-bolt-blue-dark: #145ea3;
+
+  --color-app-bg: #eef3fb;
+  --color-app-panel: #ffffff;
+
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe6fe;
+  --color-brand-200: #bfd4fe;
+  --color-brand-300: #93b6fd;
+  --color-brand-400: #608efa;
+  --color-brand-500: #3b6bf5;
+  --color-brand-600: #274de9;
+  --color-brand-700: #213cd4;
+  --color-brand-800: #2233ab;
+  --color-brand-900: #212f86;
+}
+
+html,
+body,
+#__nuxt {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-app-bg);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Respect reduced-motion preferences app-wide; individual components may still
+   check this via useReducedMotion() to skip JS-driven animations entirely. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

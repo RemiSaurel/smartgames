@@ -1,0 +1,39 @@
+{
+  "name": "crisscross",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate:challenges": "tsx scripts/validate-challenges.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/cabin": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@tresjs/cientos": "^5.8.1",
+    "@tresjs/core": "^5.8.3",
+    "@tresjs/nuxt": "^5.6.3",
+    "@vueuse/core": "^14.4.0",
+    "@vueuse/nuxt": "^14.4.0",
+    "motion-v": "^2.3.0",
+    "nuxt": "^4.5.2",
+    "three": "^0.185.1",
+    "three-stdlib": "^2.36.1",
+    "vue": "^3.5.40",
+    "vue-router": "^5.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vue/test-utils": "^2.4.11",
+    "happy-dom": "^20.11.2",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.11",
+    "vitest": "^4.1.10",
+    "wrangler": "^4.118.0"
+  }
+}

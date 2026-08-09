@@ -1,0 +1,98 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      game:
+        description: 'Dossier du jeu à déployer (vide = auto-détection des dossiers modifiés)'
+        required: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: db54280ff6215ce8bc87c283d47ec027
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      games: ${{ steps.detect.outputs.games }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed games
+        id: detect
+        run: |
+          set -euo pipefail
+
+          input_game="${{ inputs.game }}"
+
+          if [ -n "$input_game" ]; then
+            dirs="$input_game"
+          else
+            before="${{ github.event.before }}"
+            empty_tree="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+            if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$before" 2>/dev/null; then
+              # First push on the branch, force-push over unknown history, or
+              # manual run: diff against an empty tree so every game folder is
+              # picked up (safe "redeploy everything" fallback).
+              before="$empty_tree"
+            fi
+            dirs=$(git diff --name-only "$before" "${{ github.sha }}" | awk -F/ 'NF>1 {print $1}' | sort -u)
+          fi
+
+          games=()
+          for d in $dirs; do
+            if [ -f "$d/package.json" ] && [ -f "$d/nuxt.config.ts" ]; then
+              games+=("$d")
+            fi
+          done
+
+          if [ "${#games[@]}" -eq 0 ]; then
+            json="[]"
+          else
+            json=$(printf '%s\n' "${games[@]}" | jq -R . | jq -sc .)
+          fi
+
+          echo "games=$json" >> "$GITHUB_OUTPUT"
+          echo "Jeux détectés : $json"
+
+  deploy:
+    needs: detect
+    if: needs.detect.outputs.games != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJson(needs.detect.outputs.games) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build ${{ matrix.game }}
+        run: pnpm --filter ${{ matrix.game }} build
+        env:
+          NODE_ENV: production
+
+      - name: Deploy ${{ matrix.game }} to Cloudflare Workers
+        run: npx wrangler deploy
+        working-directory: ${{ matrix.game }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
