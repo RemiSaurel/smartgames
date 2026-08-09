@@ -21,6 +21,11 @@ const saveError = ref<string | null>(null)
 const saveOk = ref(false)
 const solveError = ref<string | null>(null)
 
+const importInput = ref<HTMLInputElement | null>(null)
+const importing = ref(false)
+const importError = ref<string | null>(null)
+const importSummary = ref<string | null>(null)
+
 const placedCount = computed(() => Object.keys(placements).length)
 const remainingCounts = computed(() => {
   const counts = { ...BOLT_COUNTS }
@@ -135,6 +140,65 @@ async function saveChallenge() {
 
 async function deleteSaved(id: number) {
   savedChallenges.value = await $fetch<Challenge[]>(`/api/editor/challenges/${id}`, { method: 'DELETE' })
+}
+
+/** Downloads all saved challenges as a single JSON file, in the same shape
+ * as `data/challenges.json` — ready to re-import later or commit as-is. */
+function exportChallenges() {
+  const blob = new Blob([JSON.stringify(savedChallenges.value, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `crisscross-niveaux-${new Date().toISOString().slice(0, 10)}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function triggerImport() {
+  importError.value = null
+  importSummary.value = null
+  importInput.value?.click()
+}
+
+/** Reads a JSON file of challenges and upserts each one through the same
+ * save endpoint used by the editor, so shape and solution-uniqueness are
+ * validated exactly as if entered by hand. */
+async function onImportFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+
+  importError.value = null
+  importSummary.value = null
+  importing.value = true
+  try {
+    const parsed = JSON.parse(await file.text())
+    const entries = Array.isArray(parsed) ? parsed : [parsed]
+
+    let imported = 0
+    const errors: string[] = []
+    for (const entry of entries) {
+      try {
+        savedChallenges.value = await $fetch<Challenge[]>('/api/editor/challenges', {
+          method: 'POST',
+          body: entry,
+        })
+        imported++
+      }
+      catch (error: any) {
+        errors.push(`#${entry?.id ?? '?'} : ${error?.data?.message ?? 'échec'}`)
+      }
+    }
+    importSummary.value = `${imported}/${entries.length} niveau(x) importé(s).`
+    if (errors.length > 0) importError.value = errors.join(' — ')
+  }
+  catch {
+    importError.value = 'Fichier JSON invalide.'
+  }
+  finally {
+    importing.value = false
+  }
 }
 
 onMounted(loadSaved)
@@ -262,6 +326,35 @@ onMounted(loadSaved)
         <h2 class="mb-1 font-semibold text-slate-500">
           Défis enregistrés ({{ savedChallenges.length }})
         </h2>
+        <div class="mb-2 flex flex-wrap gap-2">
+          <button
+            class="rounded bg-slate-200 px-3 py-1 hover:bg-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
+            :disabled="savedChallenges.length === 0"
+            @click="exportChallenges"
+          >
+            ⬇️ Exporter (.json)
+          </button>
+          <button
+            class="rounded bg-slate-200 px-3 py-1 hover:bg-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
+            :disabled="importing"
+            @click="triggerImport"
+          >
+            {{ importing ? 'Import…' : '⬆️ Importer (.json)' }}
+          </button>
+          <input
+            ref="importInput"
+            type="file"
+            accept="application/json,.json"
+            class="hidden"
+            @change="onImportFileChange"
+          >
+        </div>
+        <p v-if="importSummary" class="mb-2 text-emerald-600">
+          {{ importSummary }}
+        </p>
+        <p v-if="importError" class="mb-2 text-red-600">
+          {{ importError }}
+        </p>
         <ul class="space-y-1">
           <li v-for="c in savedChallenges" :key="c.id" class="flex items-center justify-between rounded bg-slate-100 px-2 py-1">
             <span>#{{ c.id }} — {{ c.level }}</span>
