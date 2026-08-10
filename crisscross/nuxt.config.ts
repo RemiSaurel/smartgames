@@ -1,8 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 
 // `nuxt dev` runs with NODE_ENV=development, `nuxt build` with production —
 // keeps the Cloudflare preset (and its wrangler.json generation) out of dev.
 const isProd = process.env.NODE_ENV === 'production'
+const dataDir = fileURLToPath(new URL('./data', import.meta.url))
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -29,6 +31,9 @@ export default defineNuxtConfig({
             routes: [
               { pattern: 'crisscross.remisaurel.dev', custom_domain: true },
             ],
+            kv_namespaces: [
+              { binding: 'CHALLENGES_KV', id: '5c1d96dfc12e430ab3977718b3273808' },
+            ],
             observability: {
               logs: {
                 enabled: true,
@@ -38,8 +43,23 @@ export default defineNuxtConfig({
             },
           },
         },
+        storage: {
+          challenges: {
+            driver: 'cloudflare-kv-binding',
+            binding: 'CHALLENGES_KV',
+          },
+        },
       }
-    : {},
+    : {
+        // Local dev has a real filesystem, so mount the same storage
+        // namespace directly on the data/ directory.
+        storage: {
+          challenges: {
+            driver: 'fs',
+            base: dataDir,
+          },
+        },
+      },
 
   app: {
     head: {

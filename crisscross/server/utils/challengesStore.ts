@@ -1,19 +1,11 @@
-import { readFile, writeFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
 import type { Challenge } from '../../app/utils/types'
 import { DEFAULT_CHALLENGES } from './defaultChallenges'
 
-const DATA_PATH = fileURLToPath(new URL('../../data/challenges.json', import.meta.url))
+const STORAGE_KEY = 'challenges.json'
 
 async function readStoredChallenges(): Promise<Challenge[]> {
-  try {
-    const raw = await readFile(DATA_PATH, 'utf-8')
-    return JSON.parse(raw) as Challenge[]
-  }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
+  const stored = await useStorage('challenges').getItem<Challenge[]>(STORAGE_KEY)
+  return stored ?? []
 }
 
 /** Always includes the 3 default challenges, re-adding any that were
@@ -28,7 +20,7 @@ export async function readChallenges(): Promise<Challenge[]> {
 
 export async function writeChallenges(challenges: Challenge[]): Promise<void> {
   const sorted = [...challenges].sort((a, b) => a.id - b.id)
-  await writeFile(DATA_PATH, `${JSON.stringify(sorted, null, 2)}\n`, 'utf-8')
+  await useStorage('challenges').setItem(STORAGE_KEY, sorted)
 }
 
 export async function upsertChallenge(challenge: Challenge): Promise<Challenge[]> {
