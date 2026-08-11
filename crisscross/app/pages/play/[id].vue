@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { BoltColor, Challenge } from '~/utils/types'
+import type { BoltColor, Challenge, LocalChallenge } from '~/utils/types'
 import { AnimatePresence, motion } from 'motion-v'
 import { computed, onMounted, reactive, ref } from 'vue'
 import CubeScene from '~/components/game/CubeScene.client.vue'
 import WinModal from '~/components/game/WinModal.vue'
+import { useLocalChallenges } from '~/composables/useLocalChallenges'
 import { BOLT_LABEL_FR } from '~/utils/boltColors'
+import { challengeLabel, parseChallengeRef } from '~/utils/challengeRef'
 import { cycleHoleColor } from '~/utils/colorCycle'
 import { BOLT_COUNTS } from '~/utils/geometry'
 
@@ -14,11 +16,20 @@ const TOTAL_BOLTS = BOLT_COUNTS.red + BOLT_COUNTS.yellow + BOLT_COUNTS.blue
 const POP_TRANSITION = { duration: 0.2, ease: [0.23, 1, 0.32, 1] as const }
 
 const route = useRoute()
-const challengeId = computed(() => Number(route.params.id))
+const { challenges: localChallenges } = useLocalChallenges()
+
+/** Either an official challenge number or a `perso-<n>` reference to one of
+ * this browser's own levels. Null on a malformed route. */
+const challengeRef = computed(() => parseChallengeRef(route.params.id))
 
 const loading = ref(true)
 const challenge = ref<Challenge | null>(null)
+const localName = ref<string | undefined>()
 const notFound = ref(false)
+
+const label = computed(() =>
+  challengeRef.value ? challengeLabel(challengeRef.value, localName.value) : 'Ce défi',
+)
 
 interface Action {
   holeId: string
@@ -76,9 +87,21 @@ function setPlacement(holeId: string, color: BoltColor | undefined) {
   else delete placements[holeId]
 }
 
+/** Resolved on mount for both sources alike: localStorage only exists on the
+ * client, so there is nothing to gain from fetching the official one earlier. */
 onMounted(async () => {
-  const all = await $fetch<Challenge[]>('/api/editor/challenges')
-  const found = all.find(c => c.id === challengeId.value) ?? null
+  const ref_ = challengeRef.value
+  let found: Challenge | null = null
+
+  if (ref_?.source === 'local') {
+    const local: LocalChallenge | undefined = localChallenges.value.find(c => c.id === ref_.id)
+    found = local ?? null
+    localName.value = local?.name
+  }
+  else if (ref_) {
+    found = await $fetch<Challenge>(`/api/challenges/${ref_.id}`).catch(() => null)
+  }
+
   challenge.value = found
   notFound.value = !found
   if (found) resetPlacements(found)
@@ -152,7 +175,7 @@ function retry() {
         Défi introuvable
       </h1>
       <p class="max-w-sm text-slate-500">
-        Le défi #{{ challengeId }} n'existe pas.
+        {{ label }} n'existe pas — ou il a été créé dans un autre navigateur.
       </p>
       <NuxtLink to="/play" class="action-btn bg-brand-500 text-white hover:bg-brand-600">
         ← Retour aux niveaux
@@ -178,7 +201,7 @@ function retry() {
           ← Niveaux
         </NuxtLink>
         <div class="action-btn pointer-events-none bg-white text-slate-600 shadow-sm ring-1 ring-black/5">
-          Défi #{{ challenge.id }}
+          {{ label }}
         </div>
       </div>
 
@@ -292,7 +315,7 @@ function retry() {
       </div>
 
       <AnimatePresence>
-        <WinModal v-if="won" :challenge-id="challenge.id" @retry="retry" />
+        <WinModal v-if="won" :label="label" @retry="retry" />
       </AnimatePresence>
     </template>
   </main>

@@ -23,7 +23,7 @@ definePageMeta({ layout: false })
           Nouvelle partie
         </NuxtLink>
         <NuxtLink to="/editor" class="menu-btn block bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
-          Mode édition
+          Créer mes niveaux
         </NuxtLink>
       </nav>
     </div>

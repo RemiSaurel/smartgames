@@ -11,9 +11,22 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
-  modules: ['@vueuse/nuxt', 'motion-v/nuxt', '@tresjs/nuxt'],
+  modules: ['@vueuse/nuxt', 'motion-v/nuxt', '@tresjs/nuxt', 'nuxt-auth-utils'],
 
   css: ['~/assets/css/main.css'],
+
+  runtimeConfig: {
+    // Declared so Nitro maps NUXT_ADMIN_PASSWORD onto it — an undeclared key
+    // is never populated from the environment, which fails silently.
+    adminPassword: '',
+    session: {
+      name: 'crisscross-session',
+      maxAge: 60 * 60 * 24 * 30,
+      cookie: { sameSite: 'lax' },
+      // `session.password` is declared by nuxt-auth-utils itself and comes
+      // from NUXT_SESSION_PASSWORD — do not redeclare it here.
+    },
+  },
 
   vite: {
     plugins: [tailwindcss()],

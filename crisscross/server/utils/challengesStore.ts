@@ -3,19 +3,16 @@ import { DEFAULT_CHALLENGES } from './defaultChallenges'
 
 const STORAGE_KEY = 'challenges.json'
 
-async function readStoredChallenges(): Promise<Challenge[]> {
-  const stored = await useStorage('challenges').getItem<Challenge[]>(STORAGE_KEY)
-  return stored ?? []
-}
-
-/** Always includes the 3 default challenges, re-adding any that were
- * deleted or are missing from the data file — they must stay available
- * out of the box regardless of edits made in the editor. */
+/** The bundled challenges are a fallback for an empty store, not an
+ * invariant: once the store has been written to — including to an empty
+ * array — it is authoritative, so an admin deletion actually sticks.
+ * The store materialises on the first write, since every mutator reads
+ * through here first. */
 export async function readChallenges(): Promise<Challenge[]> {
-  const stored = await readStoredChallenges()
-  const missingDefaults = DEFAULT_CHALLENGES.filter(d => !stored.some(c => c.id === d.id))
-  if (missingDefaults.length === 0) return stored
-  return [...stored, ...missingDefaults].sort((a, b) => a.id - b.id)
+  const stored = await useStorage('challenges').getItem<Challenge[]>(STORAGE_KEY)
+  // Copied, never the DEFAULT_CHALLENGES array itself: `upsertChallenge`
+  // mutates what it gets back, and module state outlives a request on Workers.
+  return stored ?? [...DEFAULT_CHALLENGES]
 }
 
 export async function writeChallenges(challenges: Challenge[]): Promise<void> {

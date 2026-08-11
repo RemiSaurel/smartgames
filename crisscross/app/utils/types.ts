@@ -46,3 +46,18 @@ export interface Challenge {
   /** The unique solution: all 13 bolts, computed by the solver at authoring time. */
   solution: Placement[]
 }
+
+/** A challenge without its solution — what the level picker needs, and all
+ * the public listing endpoint sends. */
+export type ChallengeSummary = Omit<Challenge, 'solution'>
+
+/**
+ * A challenge saved in the visitor's own browser. Local and official
+ * challenges number themselves independently, so a local one carries a
+ * free-form label rather than relying on its id to identify it.
+ */
+export interface LocalChallenge extends Challenge {
+  name?: string
+  createdAt: number
+  updatedAt: number
+}

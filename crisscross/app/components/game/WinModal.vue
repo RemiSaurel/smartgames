@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { motion } from 'motion-v'
 
-defineProps<{ challengeId: number }>()
+/** A label rather than a number: a personal level is "Mon défi" or "Perso #3",
+ * never "Défi #3" — that number belongs to the official catalogue. */
+defineProps<{ label: string }>()
 const emit = defineEmits<{ retry: [] }>()
 </script>
 
@@ -27,7 +29,7 @@ const emit = defineEmits<{ retry: [] }>()
           Félicitations !
         </h2>
         <p class="text-sm text-slate-500">
-          Défi #{{ challengeId }} résolu avec brio.
+          {{ label }} résolu avec brio.
         </p>
         <div class="mt-2 flex gap-2">
           <button class="action-btn bg-slate-100 text-slate-700 hover:bg-slate-200" @click="emit('retry')">
